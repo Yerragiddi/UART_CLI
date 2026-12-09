@@ -1,5 +1,9 @@
+#ifndef F_CPU
 #define F_CPU 16000000UL
+#endif
+#ifndef BAUD
 #define BAUD 9600
+#endif
 #define UBRR_VALUE ((F_CPU/16/BAUD) - 1)
 #define BUFF_SIZE 32
 
@@ -31,8 +35,6 @@ void uart_init(void) {
 ISR(USART_RX_vect)
 {
     char c = UDR0;
-
-    uart_tx(c);  // echo
 
     uint8_t next = (head + 1) % BUFF_SIZE;
 
@@ -79,6 +81,9 @@ void blink_led(void)
 
 void compare(void)
 {
+    if (strcmp(buff, "help") == 0) {
+        uart_commands("led on | led off | status | blink | help\r\n");
+    }
     if (strcmp(buff, "led on") == 0) {
         PORTB |= (1 << PB5);
     }
@@ -107,10 +112,10 @@ int main(void)
 
     DDRB |= (1 << PB5);
 
-    uart_commands(" AVAIABLE COMMANDS \r\n");
-    uart_commands("led on/off  -controlls the led (pin 13)\r\n");
+    uart_commands(" AVAILABLE COMMANDS \r\n");
+    uart_commands("led on/off  -controls the led (pin 13)\r\n");
     uart_commands("status      -get the current status of led \r\n");
-    uart_commands("help        -lorem ipsum \r\n");
+    uart_commands("help        -list commands \r\n");
     uart_commands("blink       -led blinks 3 times\r\n");
     while (1)
     {
@@ -118,6 +123,7 @@ int main(void)
 
         while(uart_read(&c))
         {
+            uart_tx(c);  // Echo outside the receive ISR.
             if(c == '\r' || c == '\n')
             {
                 buff[len] = '\0';
