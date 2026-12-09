@@ -1,56 +1,39 @@
-# UART CLI (ATmega328P)
+# Interrupt-driven UART CLI — ATmega328P
 
-Interrupt-driven UART Command Line Interface using a circular RX buffer.
-
-## Overview
-
-This project implements a non-blocking UART CLI for the ATmega328P running at 16MHz.
-
-The UART uses an interrupt-driven circular buffer to safely handle incoming data without blocking the main loop.
-
-## Features
-
-- Interrupt-driven UART RX
-- Circular buffer (ring buffer) implementation
-- Non-blocking main loop
-- LED control via CLI
-- Command parsing using string comparison
+An AVR firmware learning project that accepts serial commands and controls the LED on PB5 (Arduino Uno digital pin 13). The UART receive ISR enqueues bytes in a circular buffer; the foreground loop consumes bytes, echoes them and parses completed command lines.
 
 ## Commands
 
-led on      - Turn LED on (PB5 / Pin 13)  
-led off     - Turn LED off  
-status      - Print LED state  
+| Command | Action |
+|---|---|
+| `led on` | Set PB5 high |
+| `led off` | Set PB5 low |
+| `status` | Print the LED pin state |
+| `blink` | Blink three times, ending with LED off |
+| `help` | List commands |
 
 ## Architecture
 
-UART RX Interrupt  
-        ↓  
-Circular Buffer (head/tail)  
-        ↓  
-Main Loop reads stream  
-        ↓  
-CLI Parser  
-        ↓  
-Application Logic  
+```text
+USART RX interrupt -> 32-byte RX ring buffer -> foreground parser -> GPIO / UART response
+```
 
-## Hardware
+The ring buffer reserves one slot to distinguish full from empty (31 usable bytes). New bytes are dropped when it is full. UART transmission polls the data-register-empty flag in the foreground, not inside the RX ISR.
 
-- ATmega328P
-- 16 MHz clock
-- 9600 baud rate
-- LED connected to PB5 (Arduino Pin 13)
+## Build and flash
 
-## Key Embedded Concepts Demonstrated
+Install avr-gcc, avr-libc, avr-binutils, make and avrdude. From the repository root:
 
-- Ring buffer design
-- Interrupt-safe data handling
-- Stream-based command parsing
-- Memory-aware coding
-- Modular firmware architecture ready
+```sh
+make
+make flash PORT=/dev/ttyACM0
+```
 
-## Future Improvements
+The flash defaults assume an Arduino Uno-compatible ATmega328P bootloader at 115200 baud; override PORT, PROGRAMMER and UPLOAD_BAUD for your setup. On Windows, use the applicable COM port. Open a serial terminal at 9600 baud, 8N1, and send a command followed by CR or LF.
 
-- Add numeric parameter parsing (e.g., blink 500)
-- Add overflow counter command
-- Split into multiple source files
+## Limitations and next steps
+
+- TX remains polling-based and the blink command uses blocking delays.
+- Long input lines are truncated; overflow handling and recovery need improvement.
+- Add a receive-overflow counter, non-blocking blink state machine and parser tests.
+- Changes have been reviewed statically; no fresh toolchain build or hardware test is recorded.
